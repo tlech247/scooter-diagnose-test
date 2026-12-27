@@ -1,0 +1,19 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ninebot Diagnose 3.2 - Offline-Kryptotest</title><style>
+:root{color-scheme:dark}body{font:16px system-ui,Arial,sans-serif;background:#101827;color:#edf3fb;max-width:760px;margin:24px auto;padding:0 16px}button{font:inherit;padding:12px 16px;background:#83d5ff;color:#102030;border:0;border-radius:8px;font-weight:bold;cursor:pointer}button:focus-visible{outline:3px solid white}pre{background:#1e2c41;border-radius:9px;padding:15px;white-space:pre-wrap;overflow-wrap:anywhere}aside{background:#3a3020;padding:12px;border-radius:8px}small{color:#bdccdc}
+</style></head><body><h1>Diagnose 3.2: Kryptografie offline prüfen</h1><aside><strong>Kein Bluetooth-Zugriff.</strong> Diese Seite verbindet sich nicht mit dem Scooter, sendet keine Befehle und ändert keine Einstellungen. Sie prüft nur lokale Funktionen aus deiner <code>crypto.js</code>.</aside><p><button id="run" type="button">Tests starten</button></p><p id="status" aria-live="polite">Bereit</p><pre id="results" aria-live="polite">Noch keine Tests durchgeführt.</pre><small>Die Tests prüfen technische Eigenschaften und eine AES-Roundtrip-Bedingung, nicht die vollständige Kompatibilität mit NinebotCrypto oder deiner Firmware. Eine grüne Anzeige ist keine Pairing-Freigabe.</small>
+<script type="module">
+const $=id=>document.getElementById(id);const h=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join(' ').toUpperCase();const eq=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+$('run').addEventListener('click',async()=>{const lines=[];let passed=0,failed=0;const test=(name,ok,detail='')=>{lines.push((ok?'PASS':'FAIL')+' | '+name+(detail?' | '+detail:''));ok?passed++:failed++};$('status').textContent='Tests laufen';$('results').textContent='';try{
+ const {NinebotCrypto}=await import('./crypto.js');
+ const crypto=new NinebotCrypto();const sample=Uint8Array.from([0x5a,0xa5,0,0x3e,0x21,0x5b,0,0x45,0xff]);
+ test('Ohne Schluessel: unveraendertes Paket',eq(crypto.encrypt(sample),sample));
+ let bad=false;try{crypto.setKey(new Uint8Array(15))}catch(e){bad=true}test('Ungueltige Schluessellaenge wird abgewiesen',bad);
+ const key=Uint8Array.from({length:16},(_,i)=>i);crypto.setKey(key);
+ const cipher=crypto.encrypt(sample);test('Header bleibt erhalten',eq(cipher.slice(0,3),sample.slice(0,3)));
+ const plain=crypto.decrypt(cipher);test('Lokaler Encrypt/Decrypt-Roundtrip',eq(plain,sample));
+ const other=crypto.encrypt(sample);test('Zaehler veraendert Chiffretext',!eq(cipher,other));
+ const long=Uint8Array.from({length:32},(_,i)=>i);long[0]=0x5a;long[1]=0xa5;const c2=crypto.encrypt(long);test('Bytes ab Offset 19 bleiben unveraendert',eq(c2.slice(19),long.slice(19)),'Hinweis: Implementierung verschluesselt nur 16 Byte ab Offset 3');
+ crypto.reset();test('Reset setzt Zaehler zurueck',eq(crypto.encrypt(sample),cipher));
+ lines.push('');lines.push('Ergebnis: '+passed+' bestanden, '+failed+' fehlgeschlagen.');lines.push('WICHTIG: Diese Tests belegen NICHT BLE307-/NinebotCrypto-Kompatibilitaet.');lines.push('Beispiel-Chiffretext (synthetische Daten): '+h(cipher));
+ }catch(e){failed++;lines.push('FEHLER beim Laden/Testen: '+(e.message||e));lines.push('Bitte diagnose32.html neben crypto.js im selben GitHub-Repository ablegen und ueber HTTPS aufrufen.')} $('results').textContent=lines.join('\n');$('status').textContent=failed?'Tests abgeschlossen: Fehler oder Einschraenkung':'Tests abgeschlossen: interne Pruefungen bestanden';});
+</script></body></html>
