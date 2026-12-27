@@ -1,0 +1,28 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ninebot Diagnose 4.8 - Passiver BLE-Empfang</title><style>body{font:16px system-ui,Arial;background:#eef4fa;color:#183047;max-width:900px;margin:20px auto;padding:0 14px}main{background:white;border-radius:14px;padding:22px}button{font-size:16px;margin:5px 4px 5px 0;padding:12px;border:0;border-radius:8px;background:#086eb8;color:white}button:disabled{opacity:.45}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#102139;color:#e5f6ef;padding:14px;border-radius:8px;min-height:170px}.note{background:#fff3d6;padding:12px;border-radius:8px}</style></head><body><main><h1>Ninebot Diagnose 4.8</h1><h2>Passiver BLE-Empfang</h2><p class="note"><strong>Nur lesen:</strong> Diese eigenständige Seite enthält keinen Aufruf von writeValue, keinen Pairing-Code und keine Tuning-Befehle. Bluetooth-Verbindung und Aktivieren von Notifications sind BLE-Steueroperationen, aber keine Schreibbefehle an die UART-TX-Characteristic.</p><p id="status">Nicht verbunden</p><button id="connect">Scooter verbinden und RX aktivieren</button><button id="stop" disabled>Trennen</button><button id="save">Protokoll speichern</button><button id="clear">Protokoll leeren</button><p>RX-Benachrichtigungen: <strong id="count">0</strong></p><pre id="log" aria-live="polite"></pre><p>Hinweis: Ohne aktive Anfrage kann es sein, dass der Scooter gar keine Daten sendet. Auch 0 RX ist ein verwertbares Ergebnis.</p></main><script>
+'use strict';
+const SERVICE='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const $=id=>document.getElementById(id);let device=null,server=null,rxChar=null,count=0,lines=[],busy=false;
+const hex=a=>Array.from(a,b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+function add(s){lines.push(new Date().toISOString()+' '+s);$('log').textContent=lines.slice(-250).join('\n');$('log').scrollTop=$('log').scrollHeight}
+function status(s){$('status').textContent=s}
+function buttons(connected){$('connect').disabled=connected||busy;$('stop').disabled=!connected&& !busy}
+function notify(e){const v=e.target.value;const bytes=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);count++;$('count').textContent=count;add('RX '+bytes.length+' Byte HEX='+hex(bytes))}
+function disconnected(){add('DISCONNECTED');status('Getrennt');rxChar=null;server=null;busy=false;buttons(false)}
+$('connect').onclick=async()=>{if(busy)return;busy=true;buttons(false);try{
+ if(!navigator.bluetooth)throw Error('Web Bluetooth nicht verfügbar. Chrome/Edge über HTTPS verwenden.');
+ status('Gerät auswählen ...');add('CONNECT START');
+ device=await navigator.bluetooth.requestDevice({filters:[{services:[SERVICE]}],optionalServices:[SERVICE]});
+ device.addEventListener('gattserverdisconnected',disconnected);
+ add('DEVICE SELECTED (Name/Seriennummer absichtlich nicht gespeichert)');
+ server=await device.gatt.connect();add('GATT CONNECTED');
+ const service=await server.getPrimaryService(SERVICE);rxChar=await service.getCharacteristic(RX);
+ rxChar.addEventListener('characteristicvaluechanged',notify);
+ add('NOTIFY START');await rxChar.startNotifications();add('NOTIFY READY');status('Verbunden, passiver RX-Mitschnitt aktiv');
+ busy=false;buttons(true);
+ }catch(e){add('ERROR '+(e?.message||String(e)));status('Fehler oder Auswahl abgebrochen');try{device?.gatt?.disconnect()}catch{}busy=false;buttons(false)}};
+$('stop').onclick=()=>{try{device?.gatt?.disconnect()}catch(e){add('DISCONNECT ERROR '+e.message)}if(!device?.gatt?.connected)disconnected()};
+$('save').onclick=()=>{const blob=new Blob([['Ninebot Diagnose 4.8 - passiver RX-Mitschnitt','RX_COUNT='+count,...lines].join('\n')+'\n'],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ninebot-diagnose48-rx.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('clear').onclick=()=>{lines=[];count=0;$('count').textContent='0';$('log').textContent='';add('LOG RESET')};
+add('Diagnose 4.8 bereit. Kein UART-Schreibzugriff implementiert.');
+</script></body></html>
