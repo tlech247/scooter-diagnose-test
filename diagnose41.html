@@ -1,0 +1,15 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ninebot Diagnose 4.1 - Offline-Erstnachricht</title><style>:root{color-scheme:dark}body{font:16px system-ui,Arial,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;background:#101827;color:#f3f7ff}button{font:inherit;font-weight:bold;background:#88d5ff;color:#0b1728;border:0;border-radius:8px;padding:12px 16px}button:focus-visible{outline:3px solid #fff}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#1d2b40;padding:14px;border-radius:9px}aside{padding:12px;border-radius:9px;background:#3e3020}a{color:#9bd9ff}</style></head><body><h1>Diagnose 4.1: Erste Nachricht offline</h1><aside>Kein Bluetooth, keine Verbindung, kein Tuning. Der Test erzeugt ausschließlich mit synthetischen Daten eine erste verschlüsselte Nachricht und vergleicht sie mit dem aus der C++-Referenz abgeleiteten Vektor. Keine Freigabe für reales Pairing.</aside><p><button id="run" type="button">Offline-Test starten</button></p><p id="status" aria-live="polite">Bereit</p><pre id="out" aria-live="polite">Noch nicht gestartet.</pre><p>Referenz: <a href="https://github.com/scooterhacking/NinebotCrypto/blob/master/C%2B%2B/NinebotCrypto.cpp" target="_blank" rel="noopener">NinebotCrypto C++</a></p><script type="module">
+import {aes128EcbBlock} from './aes-offline41.js';
+const $=id=>document.getElementById(id),from=s=>Uint8Array.from(s.match(/../g).map(x=>parseInt(x,16))),hex=a=>[...a].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
+$('run').addEventListener('click',async()=>{let lines=[];try{
+ const name=new TextEncoder().encode('TESTDEVICE000001');const fw=from('97CFB802844143DE56002B3B34780A5D');const input=from('5AA5003E215B0045FF');const expected='5AA500485573D14652000001FE0000';
+ const material=new Uint8Array(32);material.set(name);material.set(fw,16);
+ const digest=new Uint8Array(await crypto.subtle.digest('SHA-1',material));const key=digest.slice(0,16);
+ const stream=aes128EcbBlock(key,fw);const payload=input.slice(3);const encrypted=payload.map((x,i)=>x^stream[i%16]);
+ const crc=(~payload.reduce((a,b)=>a+b,0))&0xffff;
+ const result=new Uint8Array(input.length+6);result.set(input.slice(0,3));result.set(encrypted,3);result.set([0,0,crc&255,crc>>8,0,0],input.length);
+ lines.push('Gerätename (synthetisch): TESTDEVICE000001');lines.push('SHA-1-Schlüssel: '+hex(key));lines.push('Erwarteter SHA-1-Schlüssel: 569241E02137A7FAE7424B3195E954F6');lines.push('Berechnete erste Nachricht: '+hex(result));lines.push('Referenzvektor: '+expected);lines.push('Bytegenau gleich: '+(hex(result)===expected?'JA':'NEIN'));
+ lines.push('Prüfung: '+(hex(result)===expected?'BESTANDEN':'FEHLGESCHLAGEN'));
+ lines.push('Grenze: Ein einzelner synthetischer Vektor testet nicht vollständige NinebotCrypto-Kompatibilität.');
+}catch(e){lines.push('FEHLER: '+(e.message||e));lines.push('Beide Dateien müssen im selben HTTPS-Verzeichnis liegen.')} $('out').textContent=lines.join('\n');$('status').textContent='Test abgeschlossen';});
+</script></body></html>
