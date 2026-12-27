@@ -1,0 +1,33 @@
+{
+  "origin": "Derived independently from scooterhacking/NinebotCrypto C++ CryptoFirst and CryptoNext algorithms using Python cryptography AES-ECB; synthetic input only",
+  "name": "TESTDEVICE000001",
+  "fw": "97CFB802844143DE56002B3B34780A5D",
+  "key": "569241E02137A7FAE7424B3195E954F6",
+  "ble": "101112131415161718191A1B1C1D1E1F",
+  "vectors": [
+    {
+      "name": "first-short",
+      "input": "3E215B0045FF",
+      "expected": "485573D14652",
+      "counter": 0
+    },
+    {
+      "name": "first-multiblock",
+      "input": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627",
+      "expected": "76752AD207A821CF2E1BCB1D56F3C91D66653AC217B831DF3E0BDB0D46E3D90D56550AF2278801EF",
+      "counter": 0
+    },
+    {
+      "name": "next-1",
+      "input": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627",
+      "expected": "D96F0C7EC96F517698276A87D5BC4A8886946A212B97F64CFC18D9447E16C94D51705AD3337AA9F5",
+      "counter": 1
+    },
+    {
+      "name": "next-258",
+      "input": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324",
+      "expected": "82C8A5643D0A3ABAE0C15641B15C947354B3A809FFF8A87DE0CD9C6EC85A502D201C7A5871",
+      "counter": 258
+    }
+  ]
+}
