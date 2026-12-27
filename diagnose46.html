@@ -1,0 +1,22 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ninebot Diagnose 4.6 - Offline-Gesamttest</title><style>body{font:16px system-ui,Arial;background:#f2f6fb;color:#13273e;max-width:900px;margin:25px auto;padding:0 15px}main{background:white;border-radius:14px;padding:25px;box-shadow:0 2px 15px #ccd6e4}button{background:#0874c9;color:white;padding:13px 20px;border:0;border-radius:8px;font-size:16px}pre{background:#102037;color:#e5ffed;padding:16px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}.warn{background:#fff3d6;padding:13px;border-radius:8px}</style></head><body><main><h1>Diagnose 4.6: Offline-Gesamttest</h1><p>Virtueller Nachrichtenaustausch: Paketaufbau, Verschlüsselung, Entschlüsselung, CRC und Sitzungsmodell.</p><p class="warn">Nur synthetische Testdaten. Die Sitzung ist ein vereinfachtes Modell und keine echte BLE307-Pairing-Implementierung. Kein Bluetooth.</p><button id="run">Gesamttest starten</button><pre id="out">Bereit.</pre></main><script src="session-offline45.js"></script><script type="module">
+import {buildEncryptedPacket} from './crypto-packet-offline43.js';
+import {decodeSyntheticPacket} from './rx-offline44.js';
+const from=s=>Uint8Array.from(s.match(/../g).map(x=>parseInt(x,16)));
+const hex=a=>Array.from(a,x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
+const rejects=f=>{try{f();return false}catch{return true}};
+const input=from('5AA5003E215B0045FF');
+const long=from('5AA528000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627');
+document.getElementById('run').onclick=()=>{
+let pass=0,all=0,log=[];function test(name,fn){all++;try{if(!fn())throw Error('Abweichung');log.push('PASS | '+name);pass++}catch(e){log.push('FAIL | '+name+' | '+e.message)}}
+test('CryptoFirst: Paketbau und Entschlüsselung',()=>hex(decodeSyntheticPacket(buildEncryptedPacket(input,0),0))===hex(input));
+test('CryptoNext: kurzer Nachrichtenaustausch',()=>hex(decodeSyntheticPacket(buildEncryptedPacket(input,1),1))===hex(input));
+test('CryptoNext: Mehrblock-Paket und CRC',()=>hex(decodeSyntheticPacket(buildEncryptedPacket(long,258),258))===hex(long));
+test('CryptoNext: leere Nutzlast',()=>hex(decodeSyntheticPacket(buildEncryptedPacket(from('5AA500'),65535),65535))==='5AA500');
+test('Virtuelle Sitzung: First dann Next, TX/RX getrennt',()=>{let s=new OfflineSession45();s.start();s.sendFirst();let first=buildEncryptedPacket(input,0);decodeSyntheticPacket(first,0);s.receiveFirst(true);let p=s.sendNext();let next=buildEncryptedPacket(input,1);decodeSyntheticPacket(next,1);s.confirmTx(true);s.receiveNext(0,true);return p.counter===0&&s.phase==='NEXT'&&s.tx===1&&s.rx===1});
+test('Manipulierte Nutzdaten: Entschlüsselung lehnt ab',()=>{let f=buildEncryptedPacket(input,1);f[4]^=1;return rejects(()=>decodeSyntheticPacket(f,1))});
+test('Manipulierter CRC: Entschlüsselung lehnt ab',()=>{let f=buildEncryptedPacket(input,1);f[f.length-4]^=1;return rejects(()=>decodeSyntheticPacket(f,1))});
+test('Falscher Paketzähler: Entschlüsselung lehnt ab',()=>rejects(()=>decodeSyntheticPacket(buildEncryptedPacket(input,1),2)));
+test('Replay: Sitzungsmodell lehnt doppelte RX ab',()=>{let s=new OfflineSession45();s.start();s.sendFirst();s.receiveFirst(true);s.receiveNext(0,true);return rejects(()=>s.receiveNext(0,true))&&s.rx===1});
+test('Reset: Zähler und Phase zurückgesetzt',()=>{let s=new OfflineSession45();s.start();s.sendFirst();s.receiveFirst(true);s.sendNext();s.confirmTx(true);s.reset();return s.phase==='NEW'&&s.tx===0&&s.rx===0});
+log.push('\nErgebnis: '+pass+'/'+all+' bestanden.');log.push('Grenze: Eigene Testvektoren und vereinfachtes Sitzungsmodell. Kein vollständiger BLE307-Handshake, keine echte Schlüsselaushandlung oder Firmware-Kompatibilität.');document.getElementById('out').textContent=log.join('\n');};
+</script></body></html>
