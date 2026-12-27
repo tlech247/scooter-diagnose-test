@@ -1,0 +1,21 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ninebot Diagnose 4.7 - Protokoll-Freigabeprüfung</title><style>body{font:16px system-ui,Arial;max-width:900px;margin:24px auto;padding:0 15px;background:#f2f6fb;color:#182d44}main{background:#fff;padding:24px;border-radius:14px}button{padding:12px 18px;background:#006bbb;color:#fff;border:0;border-radius:8px;font-size:16px}pre{white-space:pre-wrap;background:#12233a;color:#e7ffeb;padding:16px;border-radius:8px}.warn{background:#fff0d0;padding:12px;border-radius:8px}</style></head><body><main><h1>Diagnose 4.7: Offline-Protokollprüfung</h1><p>Abschlussbericht auf Basis des bisherigen Codes und der Offline-Tests 4.1 bis 4.6.</p><p class="warn">Keine Verbindung zum Scooter. Diese Prüfung ist ein statischer Befund, kein unabhängig ausgeführter C++-Referenztest. Es werden keine Dateien verändert.</p><button id="run">Abschlussbericht anzeigen</button><pre id="out">Bereit.</pre></main><script>
+const report=[
+'BLE307 / Ninebot F2 Pro D - Offline-Abschlussbericht',
+'',
+'BESTÄTIGT | BLE-Verbindung und Nordic UART RX-Notify wurden in früheren Tests aktiviert.',
+'BESTÄTIGT | Die alte App sendete in Schritt 1 wiederholt 5A A5 00 3E 21 5B 00 45 FF.',
+'BESTÄTIGT | Während des letzten Pairing-Tests wurde keine RX-Antwort protokolliert.',
+'BESTÄTIGT | Offline 4.1 bis 4.6: eigene synthetische Vektoren und Zustandsregeln bestanden.',
+'ABWEICHUNG | Ursprüngliche crypto.js gibt ohne Schlüssel den Handshake unverändert zurück.',
+'ABWEICHUNG | Ursprüngliche pairing.js aktiviert den Sitzungsschlüssel erst nach allen drei Schritten.',
+'OFFEN | Unabhängige Verifikation von CryptoFirst/CryptoNext/CRCNext gegen ausgeführte C++-Referenz.',
+'OFFEN | Echte Schlüsselableitung und authentifizierter 0x5B/0x5C/0x5D-Ablauf.',
+'OFFEN | BLE-Firmware V5.6.6 und Zuordnung zum BLE307-Protokoll.',
+'OFFEN | Empfangsparser für reale fragmentierte BLE-Notifications.',
+'',
+'ENTSCHEIDUNG | Kein aktives Pairing mit der alten oder synthetischen Implementierung freigeben.',
+'NÄCHSTER SCHRITT | Passiver BLE-Empfangstest mit RX-Mitschnitt, ohne Schreibzugriff.',
+'SICHERHEIT | Keine Tuning-Befehle, keine Firmwareänderung, keine Schlüssel oder Seriennummern veröffentlichen.'
+].join('\n');
+document.getElementById('run').onclick=()=>document.getElementById('out').textContent=report;
+</script></body></html>
